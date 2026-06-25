@@ -1,0 +1,1399 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="schedule.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dear Diary — Privacy-First Journal</title>
+    <style>
+      :root {
+        --bg-primary: #121214;
+        --bg-secondary: #1a1a1e;
+        --bg-tertiary: #26262b;
+        --accent: #7c4dff;
+        --accent-hover: #651fff;
+        --text-main: #f5f5f7;
+        --text-muted: #a1a1aa;
+        --grid-node-default: #4e4e54;
+        --error: #ff5252;
+        --success: #00e676;
+        --font:
+          system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          Oxygen, Ubuntu, Cantarell, sans-serif;
+      }
+
+      /* Light Mode Overrides */
+      [data-theme="light"] {
+        --bg-primary: #f4f4f7;
+        --bg-secondary: #ffffff;
+        --bg-tertiary: #e5e5ea;
+        --text-main: #1c1c1e;
+        --text-muted: #636366;
+        --grid-node-default: #b0b0b8;
+        --accent: #5e35b1;
+        --accent-hover: #4527a0;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: var(--font);
+        background-color: var(--bg-primary);
+        color: var(--text-main);
+        line-height: 1.5;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        transition:
+          background-color 0.3s,
+          color 0.3s;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      /* Auth Screen Pattern Lock */
+      #auth-screen {
+        position: fixed;
+        inset: 0;
+        background-color: var(--bg-primary);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        z-index: 9999;
+        padding: 15px;
+      }
+
+      .auth-card {
+        background-color: var(--bg-secondary);
+        padding: 1.5rem;
+        border-radius: 16px;
+        width: 100%;
+        max-width: 340px;
+        text-align: center;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        border: 1px solid var(--bg-tertiary);
+      }
+
+      .canvas-container {
+        width: 100%;
+        max-width: 280px;
+        aspect-ratio: 1 / 1;
+        margin: 1rem 0;
+        background: var(--bg-tertiary);
+        border-radius: 12px;
+        overflow: hidden;
+        border: 1px solid var(--bg-tertiary);
+      }
+
+      #pattern-canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+        cursor: pointer;
+      }
+
+      .status-message {
+        font-size: 0.9rem;
+        min-height: 1.4rem;
+        color: var(--text-muted);
+        margin-bottom: 0.5rem;
+      }
+      .status-message.error {
+        color: var(--error);
+      }
+      .status-message.success {
+        color: var(--success);
+      }
+
+      /* Main App Layout */
+      header {
+        background-color: var(--bg-secondary);
+        padding: 1rem 1.5rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid var(--bg-tertiary);
+      }
+
+      h1 {
+        font-size: 1.25rem;
+        font-weight: 700;
+        color: var(--text-main);
+      }
+
+      .btn {
+        background-color: var(--accent);
+        color: white;
+        border: none;
+        padding: 0.6rem 1.2rem;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.2s;
+        font-size: 0.9rem;
+      }
+      .btn:hover {
+        background-color: var(--accent-hover);
+      }
+      .btn-secondary {
+        background-color: var(--bg-tertiary);
+        color: var(--text-main);
+      }
+      .btn-secondary:hover {
+        background-color: #3f3f46;
+      }
+      [data-theme="light"] .btn-secondary:hover {
+        background-color: #d1d1d6;
+      }
+      .btn-danger {
+        background-color: var(--error);
+        color: white;
+      }
+      .btn-danger:hover {
+        background-color: #e04040;
+      }
+
+      .app-container {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+        padding: 1.5rem;
+        max-width: 1200px;
+        margin: 0 auto;
+        width: 100%;
+        flex-grow: 1;
+      }
+
+      @media (min-width: 768px) {
+        .app-container {
+          grid-template-columns: 320px 1fr;
+        }
+      }
+
+      /* Sidebar and Controls */
+      .sidebar {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+      }
+
+      .card {
+        background-color: var(--bg-secondary);
+        border-radius: 12px;
+        padding: 1.25rem;
+        border: 1px solid var(--bg-tertiary);
+      }
+
+      .card h2 {
+        font-size: 1rem;
+        margin-bottom: 1rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-muted);
+      }
+
+      .form-group {
+        margin-bottom: 1rem;
+      }
+      .form-group label {
+        display: block;
+        font-size: 0.85rem;
+        color: var(--text-muted);
+        margin-bottom: 0.4rem;
+      }
+
+      select,
+      input[type="date"],
+      textarea,
+      input[type="text"] {
+        width: 100%;
+        background-color: var(--bg-primary);
+        border: 1px solid var(--bg-tertiary);
+        color: var(--text-main);
+        padding: 0.6rem;
+        border-radius: 6px;
+        font-family: var(--font);
+        font-size: 0.95rem;
+      }
+      select:focus,
+      input[type="date"]:focus,
+      textarea:focus,
+      input[type="text"]:focus {
+        outline: 2px solid var(--accent);
+        background-color: var(--bg-secondary);
+      }
+
+      /* Journal Editor Workspace Desk */
+      .workspace {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+        scroll-margin-top: 2rem;
+      }
+
+      .editor-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1rem;
+      }
+
+      .title-nav-wrapper {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+      }
+
+      .nav-arrow {
+        background: var(--bg-tertiary);
+        color: var(--text-main);
+        border: 1px solid var(--bg-tertiary);
+        width: 36px;
+        height: 36px;
+        min-width: 36px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        font-size: 0.85rem;
+        transition: all 0.2s;
+        user-select: none;
+      }
+      .nav-arrow:hover {
+        background: var(--accent);
+        color: white;
+        border-color: var(--accent);
+      }
+
+      .meta-pills-container {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-top: 0.5rem;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.25rem 0.6rem;
+        border-radius: 20px;
+        font-size: 0.8rem;
+        font-weight: 600;
+      }
+      .pill-birthday {
+        background-color: rgba(255, 193, 7, 0.15);
+        color: #ffb300;
+        border: 1px solid rgba(255, 193, 7, 0.3);
+      }
+      .pill-anniversary {
+        background-color: rgba(255, 82, 82, 0.15);
+        color: #ff5252;
+        border: 1px solid rgba(255, 82, 82, 0.3);
+      }
+      [data-theme="light"] .pill-birthday {
+        background-color: rgba(216, 147, 0, 0.1);
+        color: #b87900;
+        border: 1px solid rgba(216, 147, 0, 0.2);
+      }
+      [data-theme="light"] .pill-anniversary {
+        background-color: rgba(211, 47, 47, 0.1);
+        color: #c62828;
+        border: 1px solid rgba(211, 47, 47, 0.2);
+      }
+
+      .options-row {
+        display: flex;
+        gap: 1.5rem;
+        align-items: flex-start;
+        margin-bottom: 0.5rem;
+        flex-wrap: wrap;
+      }
+
+      .checkbox-label {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        cursor: pointer;
+        font-size: 0.9rem;
+        user-select: none;
+        background: var(--bg-tertiary);
+        padding: 0.4rem 0.8rem;
+        border-radius: 6px;
+        border: 1px solid var(--bg-tertiary);
+        transition: background 0.2s;
+      }
+      .checkbox-label:hover {
+        background: var(--bg-primary);
+      }
+
+      .conditional-fields {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1rem;
+        width: 100%;
+      }
+      @media (min-width: 500px) {
+        .conditional-fields {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+
+      textarea {
+        resize: vertical;
+        min-height: 250px;
+        flex-grow: 1;
+      }
+
+      /* Data Insights Summary Grid */
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        gap: 0.75rem;
+        margin-top: 0.5rem;
+      }
+      .stat-box {
+        background: var(--bg-tertiary);
+        padding: 0.75rem;
+        border-radius: 8px;
+        text-align: center;
+      }
+      .stat-box .num {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--accent);
+      }
+      .stat-box .lbl {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+      }
+
+      /* Utility System Modals */
+      .modal-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.6);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1000;
+        padding: 15px;
+      }
+      .modal {
+        background: var(--bg-secondary);
+        border-radius: 12px;
+        padding: 1.5rem;
+        max-width: 400px;
+        width: 100%;
+        border: 1px solid var(--bg-tertiary);
+      }
+      .modal-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.75rem;
+        margin-top: 1.5rem;
+      }
+
+      .file-input-wrapper {
+        position: relative;
+        overflow: hidden;
+        display: inline-block;
+      }
+      .file-input-wrapper input[type="file"] {
+        position: absolute;
+        left: 0;
+        top: 0;
+        opacity: 0;
+        font-size: 100px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="auth-screen">
+      <div class="auth-card">
+        <h2 id="auth-title">Verify Diary Pattern</h2>
+        <p id="auth-desc" class="status-message">
+          Draw your unlock pattern below
+        </p>
+        <div class="canvas-container">
+          <canvas id="pattern-canvas" width="280" height="280"></canvas>
+        </div>
+        <p id="auth-error" class="status-message error"></p>
+      </div>
+    </div>
+
+    <header>
+      <h1>Dear Diary</h1>
+      <div style="display: flex; gap: 0.5rem; align-items: center">
+        <button
+          class="btn btn-secondary"
+          id="theme-toggle"
+          onclick="toggleTheme()"
+          aria-label="Toggle Theme"
+        >
+          🌙
+        </button>
+        <button class="btn btn-secondary" onclick="openSettings()">
+          Settings
+        </button>
+        <button class="btn btn-secondary" onclick="lockDiary()">Lock</button>
+      </div>
+    </header>
+
+    <main class="app-container">
+      <aside class="sidebar">
+        <div class="card">
+          <h2>Select Day</h2>
+          <div class="form-group">
+            <input type="date" id="current-date-picker" />
+          </div>
+          <button
+            class="btn method-btn"
+            style="width: 100%"
+            onclick="loadEntryForSelectedDate(true)"
+          >
+            Load Entry Date
+          </button>
+        </div>
+
+        <div class="card">
+          <h2>Context Insights</h2>
+          <div class="form-group">
+            <label for="summary-year">Year</label>
+            <select id="summary-year"></select>
+          </div>
+          <div class="form-group">
+            <label for="summary-month">Month</label>
+            <select id="summary-month">
+              <option value="0">January</option>
+              <option value="1">February</option>
+              <option value="2">March</option>
+              <option value="3">April</option>
+              <option value="4">May</option>
+              <option value="5">June</option>
+              <option value="6">July</option>
+              <option value="7">August</option>
+              <option value="8">September</option>
+              <option value="9">October</option>
+              <option value="10">November</option>
+              <option value="11">December</option>
+            </select>
+          </div>
+          <button
+            class="btn btn-secondary"
+            style="width: 100%; margin-bottom: 1rem"
+            onclick="calculateMetrics()"
+          >
+            Refresh Analytics
+          </button>
+
+          <h3>Monthly Moods</h3>
+          <div class="stats-grid" id="month-mood-stats"></div>
+          <h3 style="margin-top: 1rem">Yearly Moods</h3>
+          <div class="stats-grid" id="year-mood-stats"></div>
+        </div>
+
+        <div class="card">
+          <h2>Portability Options</h2>
+          <div style="display: flex; flex-direction: column; gap: 0.5rem">
+            <button class="btn btn-secondary" onclick="exportData('json')">
+              Export Month (JSON)
+            </button>
+            <button class="btn btn-secondary" onclick="exportData('csv')">
+              Export Month (CSV)
+            </button>
+            <div class="file-input-wrapper">
+              <button class="btn btn-secondary" style="width: 100%">
+                Import File
+              </button>
+              <input
+                type="file"
+                id="import-file-handler"
+                accept=".json,.csv"
+                onchange="handleImport(event)"
+              />
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <section class="workspace card" id="diary-workspace-desk">
+        <div class="editor-header">
+          <div style="display: flex; flex-direction: column; gap: 0.25rem">
+            <div class="title-nav-wrapper">
+              <button
+                class="nav-arrow"
+                onclick="navigateDays(-1)"
+                title="Previous Day"
+              >
+                ◀
+              </button>
+              <h2
+                id="editor-date-title"
+                style="margin: 0; color: var(--text-main)"
+              >
+                New Entry
+              </h2>
+              <button
+                class="nav-arrow"
+                onclick="navigateDays(1)"
+                title="Next Day"
+              >
+                ▶
+              </button>
+            </div>
+            <div class="meta-pills-container" id="live-pills-display"></div>
+          </div>
+          <button
+            class="btn btn-danger"
+            id="delete-entry-btn"
+            onclick="deleteCurrentEntry()"
+          >
+            Delete Entry
+          </button>
+        </div>
+
+        <div class="options-row">
+          <div>
+            <label
+              style="
+                font-size: 0.85rem;
+                color: var(--text-muted);
+                display: block;
+                margin-bottom: 0.25rem;
+              "
+              >Daily Energy Tone</label
+            >
+            <select id="entry-mood" style="width: 150px">
+              <option value="neutral">Neutral 😐</option>
+              <option value="happy">Happy 😊</option>
+              <option value="sad">Sad 😢</option>
+            </select>
+          </div>
+          <div style="display: flex; gap: 0.75rem; margin-top: 1.5rem">
+            <label class="checkbox-label">
+              <input
+                type="checkbox"
+                id="entry-birthday"
+                onchange="handleCheckboxToggle('birthday')"
+              />
+              Add/Edit Birthday 🎉
+            </label>
+            <label class="checkbox-label">
+              <input
+                type="checkbox"
+                id="entry-anniversary"
+                onchange="handleCheckboxToggle('anniversary')"
+              />
+              Add/Edit Anniversary ❤️
+            </label>
+          </div>
+        </div>
+
+        <div class="conditional-fields">
+          <div id="birthday-input-group" class="hidden">
+            <label
+              style="
+                font-size: 0.85rem;
+                color: var(--text-muted);
+                display: block;
+                margin-bottom: 0.25rem;
+              "
+              >Birthdays (comma separated)</label
+            >
+            <input
+              type="text"
+              id="birthday-names"
+              placeholder="e.g. Sarah, Alex (30)"
+              oninput="renderLivePills()"
+            />
+          </div>
+          <div id="anniversary-input-group" class="hidden">
+            <label
+              style="
+                font-size: 0.85rem;
+                color: var(--text-muted);
+                display: block;
+                margin-bottom: 0.25rem;
+              "
+              >Anniversaries (comma separated)</label
+            >
+            <input
+              type="text"
+              id="anniversary-names"
+              placeholder="e.g. Mom & Dad, The Smiths"
+              oninput="renderLivePills()"
+            />
+          </div>
+        </div>
+
+        <textarea
+          id="entry-body"
+          placeholder="Dear Diary, today was..."
+        ></textarea>
+
+        <div style="display: flex; justify-content: flex-end; gap: 0.5rem">
+          <button class="btn" onclick="saveCurrentEntry()">Save Entry</button>
+        </div>
+      </section>
+    </main>
+
+    <div class="modal-overlay hidden" id="settings-modal">
+      <div class="modal">
+        <h2>Diary Options & Security</h2>
+        <p
+          style="
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin: 0.5rem 0 1.5rem;
+          "
+        >
+          Configure your local storage configurations below.
+        </p>
+
+        <div style="display: flex; flex-direction: column; gap: 0.75rem">
+          <button
+            class="btn"
+            style="width: 100%"
+            onclick="initiatePatternReset()"
+          >
+            Change Lock Pattern
+          </button>
+          <button
+            class="btn btn-danger"
+            style="width: 100%"
+            onclick="wipeFullDatabase()"
+          >
+            Wipe All Data (Factory Reset)
+          </button>
+        </div>
+
+        <div class="modal-actions">
+          <button class="btn btn-secondary" onclick="closeSettings()">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // App State Management
+      let db = null;
+      let activePattern = null;
+      let isSettingPattern = false;
+      let failedAttempts = 0;
+      let lockedUntil = null;
+      let selectedDateString = new Date().toISOString().split("T")[0];
+
+      // Canvas UI Coordinates setup
+      const canvas = document.getElementById("pattern-canvas");
+      const ctx = canvas.getContext("2d");
+      const nodes = [];
+      let trackedPath = [];
+      let isDrawing = false;
+
+      // Initialize Native Lifecycle
+      window.addEventListener("DOMContentLoaded", async () => {
+        initTheme();
+        initDatePickers();
+        await initIndexedDB();
+        loadPatternState();
+        initPatternGrid();
+        setupCanvasListeners();
+        checkLockoutStatusLoop();
+
+        window.addEventListener("resize", () => {
+          resizeCanvas();
+          renderGrid();
+        });
+        resizeCanvas();
+      });
+
+      function initTheme() {
+        const savedTheme = localStorage.getItem("diary_theme") || "dark";
+        document.documentElement.setAttribute("data-theme", savedTheme);
+        document.getElementById("theme-toggle").textContent =
+          savedTheme === "light" ? "🌙" : "☀️";
+      }
+
+      function toggleTheme() {
+        const currentTheme =
+          document.documentElement.getAttribute("data-theme");
+        const targetTheme = currentTheme === "light" ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", targetTheme);
+        localStorage.setItem("diary_theme", targetTheme);
+        document.getElementById("theme-toggle").textContent =
+          targetTheme === "light" ? "🌙" : "☀️";
+        renderGrid();
+      }
+
+      function initDatePickers() {
+        const today = new Date();
+        document.getElementById("current-date-picker").value = today
+          .toISOString()
+          .split("T")[0];
+
+        const yearSelect = document.getElementById("summary-year");
+        const currentYear = today.getFullYear();
+        for (let i = currentYear - 5; i <= currentYear + 5; i++) {
+          const opt = document.createElement("option");
+          opt.value = i;
+          opt.textContent = i;
+          if (i === currentYear) opt.selected = true;
+          yearSelect.appendChild(opt);
+        }
+        document.getElementById("summary-month").value = today.getMonth();
+        updateEditorTitle();
+      }
+
+      function updateEditorTitle() {
+        document.getElementById("editor-date-title").textContent =
+          `Journal Entry: ${document.getElementById("current-date-picker").value}`;
+      }
+
+      // IndexedDB Core Layer
+      function initIndexedDB() {
+        return new Promise((resolve, reject) => {
+          const request = indexedDB.open("DearDiarySecureStorage", 1);
+          request.onupgradeneeded = (e) => {
+            const database = e.target.result;
+            database.createObjectStore("entries", { keyPath: "date" });
+          };
+          request.onsuccess = (e) => {
+            db = e.target.result;
+            resolve();
+          };
+          request.onerror = (e) => {
+            alert("Database structural allocation failed.");
+            reject();
+          };
+        });
+      }
+
+      function wipeFullDatabase() {
+        const doubleCheck = confirm(
+          "CRITICAL WARNING: This will permanently delete all diary history entries from this device. Do you want to continue?",
+        );
+        if (!doubleCheck) return;
+        const finalCheck = confirm(
+          "Are you completely sure? This action is absolutely non-reversible.",
+        );
+        if (!finalCheck) return;
+
+        closeSettings();
+        if (db) db.close();
+
+        const deleteRequest = indexedDB.deleteDatabase(
+          "DearDiarySecureStorage",
+        );
+        deleteRequest.onsuccess = () => {
+          localStorage.removeItem("diary_pattern");
+          alert("Database completely removed. System resetting.");
+          window.location.reload();
+        };
+        deleteRequest.onerror = () => {
+          alert("Could not clear local database storage structure.");
+        };
+      }
+
+      // Pattern Authentication State Engine
+      function loadPatternState() {
+        activePattern = localStorage.getItem("diary_pattern");
+        if (!activePattern) {
+          isSettingPattern = true;
+          document.getElementById("auth-title").textContent =
+            "Setup Lock Pattern";
+          document.getElementById("auth-desc").textContent =
+            "Establish a custom path connecting the nodes.";
+          document.getElementById("auth-screen").classList.remove("hidden");
+        }
+      }
+
+      function lockDiary() {
+        trackedPath = [];
+        document.getElementById("auth-screen").classList.remove("hidden");
+        document.getElementById("auth-error").textContent = "";
+
+        if (activePattern) {
+          isSettingPattern = false;
+          document.getElementById("auth-title").textContent =
+            "Verify Diary Pattern";
+          document.getElementById("auth-desc").textContent =
+            "Draw your lock screen pattern sequence to view entries.";
+        } else {
+          isSettingPattern = true;
+          document.getElementById("auth-title").textContent =
+            "Setup Lock Pattern";
+          document.getElementById("auth-desc").textContent =
+            "Establish a custom path connecting the nodes.";
+        }
+        resizeCanvas();
+        renderGrid();
+      }
+
+      // Canvas Interaction Engine
+      function resizeCanvas() {
+        const container = canvas.parentElement;
+        if (!container) return;
+        canvas.width = container.clientWidth;
+        canvas.height = container.clientHeight;
+
+        nodes.length = 0;
+        const spacing = canvas.width / 4;
+        for (let r = 0; r < 3; r++) {
+          for (let c = 0; c < 3; c++) {
+            nodes.push({
+              id: r * 3 + c,
+              x: spacing * (c + 1),
+              y: spacing * (r + 1),
+              radius: canvas.width * 0.045,
+            });
+          }
+        }
+      }
+
+      function initPatternGrid() {
+        resizeCanvas();
+        renderGrid();
+      }
+
+      function renderGrid() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if (trackedPath.length > 0) {
+          ctx.beginPath();
+          ctx.strokeStyle = varColor("--accent");
+          ctx.lineWidth = canvas.width * 0.018;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          const firstNode = nodes.find((n) => n.id === trackedPath[0]);
+          ctx.moveTo(firstNode.x, firstNode.y);
+          for (let i = 1; i < trackedPath.length; i++) {
+            const node = nodes.find((n) => n.id === trackedPath[i]);
+            ctx.lineTo(node.x, node.y);
+          }
+          ctx.stroke();
+        }
+
+        nodes.forEach((node) => {
+          ctx.beginPath();
+          ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+          ctx.fillStyle = trackedPath.includes(node.id)
+            ? varColor("--accent")
+            : varColor("--grid-node-default");
+          ctx.fill();
+          ctx.closePath();
+        });
+      }
+
+      function varColor(name) {
+        return getComputedStyle(document.documentElement)
+          .getPropertyValue(name)
+          .trim();
+      }
+
+      function setupCanvasListeners() {
+        const getCoords = (e) => {
+          const rect = canvas.getBoundingClientRect();
+          const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+          const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+          return {
+            x: ((clientX - rect.left) / rect.width) * canvas.width,
+            y: ((clientY - rect.top) / rect.height) * canvas.height,
+          };
+        };
+
+        const startTrack = (e) => {
+          if (Date.now() < lockedUntil) return;
+          isDrawing = true;
+          trackedPath = [];
+          handleMove(e);
+        };
+
+        const handleMove = (e) => {
+          if (!isDrawing || Date.now() < lockedUntil) return;
+          const coords = getCoords(e);
+          nodes.forEach((node) => {
+            const dist = Math.hypot(node.x - coords.x, node.y - coords.y);
+            if (dist < node.radius + 20 && !trackedPath.includes(node.id)) {
+              trackedPath.push(node.id);
+              renderGrid();
+            }
+          });
+        };
+
+        const endTrack = () => {
+          if (!isDrawing) return;
+          isDrawing = false;
+          if (trackedPath.length > 0)
+            processCompletedPattern(trackedPath.join("-"));
+        };
+
+        canvas.addEventListener("mousedown", startTrack);
+        canvas.addEventListener("mousemove", handleMove);
+        window.addEventListener("mouseup", endTrack);
+
+        canvas.addEventListener("touchstart", startTrack, { passive: false });
+        canvas.addEventListener("touchmove", handleMove, { passive: false });
+        window.addEventListener("touchend", endTrack);
+      }
+
+      function processCompletedPattern(patternString) {
+        if (isSettingPattern) {
+          localStorage.setItem("diary_pattern", patternString);
+          activePattern = patternString;
+          isSettingPattern = false;
+          trackedPath = [];
+          renderGrid();
+          document.getElementById("auth-title").textContent =
+            "Confirm Lock Pattern";
+          document.getElementById("auth-desc").textContent =
+            "Pattern set successfully! Please draw it once more to unlock.";
+          document.getElementById("auth-error").textContent = "";
+        } else {
+          if (patternString === activePattern) {
+            failedAttempts = 0;
+            document.getElementById("auth-screen").classList.add("hidden");
+            loadEntryForSelectedDate();
+            calculateMetrics();
+          } else {
+            failedAttempts++;
+            trackedPath = [];
+            renderGrid();
+            if (failedAttempts >= 3) {
+              lockedUntil = Date.now() + 60000;
+              document.getElementById("auth-error").textContent =
+                "Security lockout activated. Try again in 60s.";
+            } else {
+              document.getElementById("auth-error").textContent =
+                `Incorrect pattern. (${failedAttempts}/3 attempts)`;
+            }
+          }
+        }
+      }
+
+      function checkLockoutStatusLoop() {
+        setInterval(() => {
+          if (lockedUntil && Date.now() < lockedUntil) {
+            const remaining = Math.ceil((lockedUntil - Date.now()) / 1000);
+            document.getElementById("auth-error").textContent =
+              `Security lockout activated. Try again in ${remaining}s.`;
+          } else if (lockedUntil && Date.now() >= lockedUntil) {
+            lockedUntil = null;
+            failedAttempts = 0;
+            document.getElementById("auth-error").textContent =
+              "Lockout cleared. Draw pattern to open diary.";
+          }
+        }, 1000);
+      }
+
+      function openSettings() {
+        document.getElementById("settings-modal").classList.remove("hidden");
+      }
+      function closeSettings() {
+        document.getElementById("settings-modal").classList.add("hidden");
+      }
+
+      function initiatePatternReset() {
+        closeSettings();
+        localStorage.removeItem("diary_pattern");
+        activePattern = null;
+        isSettingPattern = true;
+        lockDiary();
+      }
+
+      // UX Checkbox and Arrow Navigation Modules
+      function handleCheckboxToggle(type) {
+        const targetInputGroup = document.getElementById(`${type}-input-group`);
+        const targetCheckbox = document.getElementById(`entry-${type}`);
+        if (targetCheckbox.checked) {
+          targetInputGroup.classList.remove("hidden");
+        } else {
+          targetInputGroup.classList.add("hidden");
+        }
+      }
+
+      function navigateDays(offset) {
+        const currentPicker = document.getElementById("current-date-picker");
+
+        // Explicitly parse the YYYY-MM-DD components directly to bypass system timezone offsets completely
+        const [year, month, day] = currentPicker.value.split("-").map(Number);
+
+        // Build absolute point-in-time configuration using standard parameters
+        const currentSelectedDate = new Date(year, month - 1, day);
+
+        // Shift day linear space safely
+        currentSelectedDate.setDate(currentSelectedDate.getDate() + offset);
+
+        // Re-render zero-padded clean local strings
+        const nextYear = currentSelectedDate.getFullYear();
+        const nextMonth = String(currentSelectedDate.getMonth() + 1).padStart(
+          2,
+          "0",
+        );
+        const nextDay = String(currentSelectedDate.getDate()).padStart(2, "0");
+
+        const formattedDate = `${nextYear}-${nextMonth}-${nextDay}`;
+        currentPicker.value = formattedDate;
+
+        loadEntryForSelectedDate(false);
+      }
+
+      function renderLivePills() {
+        const container = document.getElementById("live-pills-display");
+        container.innerHTML = "";
+
+        const bDayVal = document.getElementById("birthday-names").value.trim();
+        const annivVal = document
+          .getElementById("anniversary-names")
+          .value.trim();
+
+        if (bDayVal.length > 0) {
+          bDayVal.split(",").forEach((val) => {
+            const clean = val.trim();
+            if (clean.length > 0) {
+              const span = document.createElement("span");
+              span.className = "pill pill-birthday";
+              span.textContent = `🎉 ${clean}`;
+              container.appendChild(span);
+            }
+          });
+        }
+
+        if (annivVal.length > 0) {
+          annivVal.split(",").forEach((val) => {
+            const clean = val.trim();
+            if (clean.length > 0) {
+              const span = document.createElement("span");
+              span.className = "pill pill-anniversary";
+              span.textContent = `❤️ ${clean}`;
+              container.appendChild(span);
+            }
+          });
+        }
+      }
+
+      // CRUD Interface Engine
+      function loadEntryForSelectedDate(shouldScroll = false) {
+        selectedDateString = document.getElementById(
+          "current-date-picker",
+        ).value;
+        updateEditorTitle();
+
+        const transaction = db.transaction(["entries"], "readonly");
+        const store = transaction.objectStore("entries");
+        const request = store.get(selectedDateString);
+
+        request.onsuccess = () => {
+          const data = request.result;
+          if (data) {
+            document.getElementById("entry-body").value = data.text || "";
+            document.getElementById("entry-mood").value =
+              data.mood || "neutral";
+            document.getElementById("birthday-names").value =
+              data.birthdayNames || "";
+            document.getElementById("anniversary-names").value =
+              data.anniversaryNames || "";
+          } else {
+            resetEditorFields();
+          }
+
+          document.getElementById("entry-birthday").checked = false;
+          document.getElementById("entry-anniversary").checked = false;
+          document
+            .getElementById("birthday-input-group")
+            .classList.add("hidden");
+          document
+            .getElementById("anniversary-input-group")
+            .classList.add("hidden");
+
+          renderLivePills();
+
+          if (shouldScroll) {
+            document.getElementById("diary-workspace-desk").scrollIntoView({
+              behavior: "smooth",
+              block: "start",
+            });
+          }
+        };
+      }
+
+      function resetEditorFields() {
+        document.getElementById("entry-body").value = "";
+        document.getElementById("entry-mood").value = "neutral";
+        document.getElementById("birthday-names").value = "";
+        document.getElementById("anniversary-names").value = "";
+      }
+
+      function saveCurrentEntry() {
+        const entry = {
+          date: selectedDateString,
+          text: document.getElementById("entry-body").value,
+          mood: document.getElementById("entry-mood").value,
+          birthdayNames: document.getElementById("birthday-names").value,
+          anniversaryNames: document.getElementById("anniversary-names").value,
+        };
+
+        const transaction = db.transaction(["entries"], "readwrite");
+        const store = transaction.objectStore("entries");
+        store.put(entry);
+
+        transaction.oncomplete = () => {
+          alert("Journal entry securely updated locally.");
+          document
+            .getElementById("birthday-input-group")
+            .classList.add("hidden");
+          document
+            .getElementById("anniversary-input-group")
+            .classList.add("hidden");
+          document.getElementById("entry-birthday").checked = false;
+          document.getElementById("entry-anniversary").checked = false;
+          calculateMetrics();
+        };
+      }
+
+      function deleteCurrentEntry() {
+        if (
+          !confirm(
+            "Are you sure you want to delete this diary entry? This action cannot be undone.",
+          )
+        )
+          return;
+        const transaction = db.transaction(["entries"], "readwrite");
+        const store = transaction.objectStore("entries");
+        store.delete(selectedDateString);
+
+        transaction.oncomplete = () => {
+          resetEditorFields();
+          document
+            .getElementById("birthday-input-group")
+            .classList.add("hidden");
+          document
+            .getElementById("anniversary-input-group")
+            .classList.add("hidden");
+          document.getElementById("entry-birthday").checked = false;
+          document.getElementById("entry-anniversary").checked = false;
+          renderLivePills();
+          alert("Entry deleted.");
+          calculateMetrics();
+        };
+      }
+
+      // Metrics Analysis Block
+      function calculateMetrics() {
+        if (!db) return;
+        const targetYear = document.getElementById("summary-year").value;
+        const targetMonth = parseInt(
+          document.getElementById("summary-month").value,
+          10,
+        );
+
+        const transaction = db.transaction(["entries"], "readonly");
+        const store = transaction.objectStore("entries");
+        const cursorRequest = store.openCursor();
+
+        const mCounts = { happy: 0, neutral: 0, sad: 0 };
+        const yCounts = { happy: 0, neutral: 0, sad: 0 };
+
+        cursorRequest.onsuccess = (e) => {
+          const cursor = e.target.result;
+          if (cursor) {
+            const val = cursor.value;
+            const entryDate = new Date(val.date);
+
+            if (entryDate.getFullYear() == targetYear) {
+              yCounts[val.mood] = (yCounts[val.mood] || 0) + 1;
+              if (entryDate.getMonth() === targetMonth) {
+                mCounts[val.mood] = (mCounts[val.mood] || 0) + 1;
+              }
+            }
+            cursor.continue();
+          } else {
+            renderSummaryUI("month-mood-stats", mCounts);
+            renderSummaryUI("year-mood-stats", yCounts);
+          }
+        };
+      }
+
+      function renderSummaryUI(elementId, metrics) {
+        const target = document.getElementById(elementId);
+        const sum = metrics.happy + metrics.neutral + metrics.sad;
+        const pct = (val) => (sum > 0 ? Math.round((val / sum) * 100) : 0);
+
+        target.innerHTML = `
+                <div class="stat-box"><div class="num">${pct(metrics.happy)}%</div><div class="lbl">Happy 😊 (${metrics.happy})</div></div>
+                <div class="stat-box"><div class="num">${pct(metrics.neutral)}%</div><div class="lbl">Neutral 😐 (${metrics.neutral})</div></div>
+                <div class="stat-box"><div class="num">${pct(metrics.sad)}%</div><div class="lbl">Sad 😢 (${metrics.sad})</div></div>
+            `;
+      }
+
+      // Portability Handlers
+      function getTargetMonthRange() {
+        const targetYear = document.getElementById("summary-year").value;
+        const targetMonth = parseInt(
+          document.getElementById("summary-month").value,
+          10,
+        );
+        const start = `${targetYear}-${String(targetMonth + 1).padStart(2, "0")}-01`;
+        const end = `${targetYear}-${String(targetMonth + 1).padStart(2, "0")}-31`;
+        return { start, end };
+      }
+
+      function exportData(format) {
+        const range = getTargetMonthRange();
+        const transaction = db.transaction(["entries"], "readonly");
+        const store = transaction.objectStore("entries");
+        const boundKeyRange = IDBKeyRange.bound(range.start, range.end);
+
+        const list = [];
+        store.openCursor(boundKeyRange).onsuccess = (e) => {
+          const cursor = e.target.result;
+          if (cursor) {
+            list.push(cursor.value);
+            cursor.continue();
+          } else {
+            processFileDownload(list, format);
+          }
+        };
+      }
+
+      function processFileDownload(data, format) {
+        if (data.length === 0) {
+          alert("No diary data found for the selected month to export.");
+          return;
+        }
+        let content, mime, ext;
+
+        if (format === "json") {
+          content = JSON.stringify(data, null, 2);
+          mime = "application/json";
+          ext = "json";
+        } else {
+          const headers = [
+            "date",
+            "mood",
+            "birthdayNames",
+            "anniversaryNames",
+            "text",
+          ];
+          const rows = data.map((r) =>
+            headers
+              .map((h) => `"${String(r[h] || "").replace(/"/g, '""')}"`)
+              .join(","),
+          );
+          content = [headers.join(","), ...rows].join("\n");
+          mime = "text/csv";
+          ext = "csv";
+        }
+
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `diary_export_${document.getElementById("summary-year").value}_${parseInt(document.getElementById("summary-month").value) + 1}.${ext}`;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+
+      function handleImport(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+          try {
+            let importedEntries = [];
+            if (file.name.endsWith(".json")) {
+              importedEntries = JSON.parse(e.target.result);
+            } else {
+              importedEntries = parseCSVData(e.target.result);
+            }
+            await ingestImportedEntries(importedEntries);
+          } catch (err) {
+            alert(
+              "Error parsing import file format. Ensure format remains unaltered.",
+            );
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      function parseCSVData(text) {
+        const lines = text
+          .split("\n")
+          .map((l) => l.trim())
+          .filter((l) => l.length > 0);
+        if (lines.length <= 1) return [];
+
+        return lines.slice(1).map((line) => {
+          const parts = line.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/);
+          const clean = (val) =>
+            val ? val.replace(/^"|"$/g, "").replace(/""/g, '"').trim() : "";
+          return {
+            date: clean(parts[0]),
+            mood: clean(parts[1]) || "neutral",
+            birthdayNames: clean(parts[2]),
+            anniversaryNames: clean(parts[3]),
+            text: clean(parts[4]),
+          };
+        });
+      }
+
+      async function ingestImportedEntries(entries) {
+        if (!Array.isArray(entries) || entries.length === 0) {
+          alert("No valid records recognized.");
+          return;
+        }
+
+        let overwriteAllConfirmed = false;
+        let checkExecuted = false;
+
+        for (const item of entries) {
+          if (!item.date) continue;
+
+          const existing = await new Promise((res) => {
+            db
+              .transaction(["entries"], "readonly")
+              .objectStore("entries")
+              .get(item.date).onsuccess = (e) => res(e.target.result);
+          });
+
+          if (existing && !overwriteAllConfirmed) {
+            if (!checkExecuted) {
+              const confirmOverwrite = confirm(
+                `Collision detected! Data already exists for one or more dates. Do you want to overwrite existing entries with the imported data?`,
+              );
+              if (!confirmOverwrite) break;
+              overwriteAllConfirmed = true;
+              checkExecuted = true;
+            }
+          }
+
+          await new Promise((res) => {
+            const tx = db.transaction(["entries"], "readwrite");
+            tx.objectStore("entries").put(item);
+            tx.oncomplete = () => res();
+          });
+        }
+
+        alert("Import routine processed.");
+        loadEntryForSelectedDate();
+        calculateMetrics();
+        document.getElementById("import-file-handler").value = "";
+      }
+    </script>
+  </body>
+</html>
